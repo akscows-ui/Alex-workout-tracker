@@ -844,7 +844,9 @@
         if (!Array.isArray(exDef.sets)) exDef.sets = [];
 
         let setsHTML = exDef.sets.map((sData, si) => {
-          const pSet = prev && prev.sets && prev.sets[si] ? prev.sets[si] : null;
+          // Cut sessions: no history ghost text in the weight box either — placeholder stays 'lbs'
+          // (the "Last:" line above still shows the reference numbers). Regular sessions unchanged.
+          const pSet = (!activeSession.cut && prev && prev.sets && prev.sets[si]) ? prev.sets[si] : null;
           return `
             <div class="set-row ${sData.done ? 'completed' : ''} ${sData.isWarmup ? 'is-warmup' : ''}" id="set-${ei}-${si}">
               <button class="warmup-btn ${sData.isWarmup ? 'active' : ''}" data-ei="${ei}" data-si="${si}">W</button>
