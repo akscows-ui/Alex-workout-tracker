@@ -218,6 +218,23 @@
       </div>
     </div>
 
+    <div class="card mb-6 p-4" id="cut-mode-card">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-[#6b6b80] uppercase tracking-widest">&#9986;&#65039; Cut Mode</span>
+        <button id="cut-mode-toggle" class="text-xs font-bold px-3 py-1.5 rounded-md bg-[var(--elevated)] text-[#6b6b80]">Off</button>
+      </div>
+      <div id="cut-mode-body" style="display:none" class="mt-3">
+        <p id="cut-week-text" class="text-sm font-bold mb-3"></p>
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] font-bold text-[#6b6b80] uppercase tracking-widest shrink-0">Cardio</span>
+          <input id="cardio-min-input" type="number" min="0" step="5" placeholder="Minutes" class="flex-1 text-xs min-w-0" />
+          <button id="cardio-log-btn" class="text-xs font-bold px-3 py-1.5 rounded-md bg-[var(--elevated)]">Log</button>
+          <button id="cardio-clear-btn" class="text-xs font-bold px-3 py-1.5 rounded-md bg-[var(--elevated)] text-[#6b6b80]">Clear</button>
+        </div>
+        <p id="cardio-day-text" class="text-[10px] text-[#6b6b80] mt-2"></p>
+      </div>
+    </div>
+
     <div class="card mb-6">
       <div class="flex justify-between items-end mb-4">
         <div>
@@ -875,6 +892,31 @@
     function getDayFlags() { try { return JSON.parse(localStorage.getItem('diet_day_flags')) || {}; } catch { return {}; } }
     function saveDayFlags(f) { localStorage.setItem('diet_day_flags', JSON.stringify(f)); }
 
+    const CUT_DEFAULTS = { enabled: false, sessionMin: 60, sessionsPerWeek: 5 };
+    function getCutMode() { try { return Object.assign({}, CUT_DEFAULTS, JSON.parse(localStorage.getItem('cut_mode')) || {}); } catch { return Object.assign({}, CUT_DEFAULTS); } }
+    function saveCutMode(c) { localStorage.setItem('cut_mode', JSON.stringify(c)); }
+    function getCardioLog() { try { return JSON.parse(localStorage.getItem('cardio_log')) || {}; } catch { return {}; } }
+    function saveCardioLog(l) { localStorage.setItem('cardio_log', JSON.stringify(l)); }
+    function renderCutMode() {
+      const cardEl = document.getElementById('cut-mode-card'); if (!cardEl) return;
+      const cm = getCutMode();
+      const toggle = document.getElementById('cut-mode-toggle');
+      toggle.textContent = cm.enabled ? 'On' : 'Off';
+      toggle.style.background = cm.enabled ? 'rgba(108,99,255,.16)' : '';
+      toggle.style.color = cm.enabled ? '#6c63ff' : '';
+      toggle.style.border = cm.enabled ? '1px solid #6c63ff' : '';
+      document.getElementById('cut-mode-body').style.display = cm.enabled ? '' : 'none';
+      if (!cm.enabled) return;
+      const log = getCardioLog(); const vKey = viewedDietKey();
+      const dayMin = log[vKey] || 0;
+      document.getElementById('cardio-day-text').textContent = dayMin > 0 ? 'Cardio logged this day: ' + dayMin + ' min' : 'No cardio logged this day.';
+      const inp = document.getElementById('cardio-min-input'); if (document.activeElement !== inp) inp.value = dayMin > 0 ? dayMin : '';
+      const now = new Date(); const dow = (now.getDay() + 6) % 7; const mon = new Date(now); mon.setDate(now.getDate() - dow);
+      let sessions = 0, mins = 0;
+      for (let i = 0; i < 7; i++) { const d = new Date(mon); d.setDate(mon.getDate() + i); const m = log[dietDayKey(d)] || 0; if (m >= 30) sessions++; mins += m; }
+      document.getElementById('cut-week-text').textContent = 'Cardio this week: ' + sessions + ' / ' + cm.sessionsPerWeek + ' sessions \u00b7 ' + mins + ' min total';
+    }
+
     function renderDiet() {
       const vKey = viewedDietKey();
       const vStart = dietDayStart(vKey);
@@ -917,6 +959,7 @@
       }
 
       renderSupplements();
+      renderCutMode();
     }
 
     function renderSupplements() {
@@ -1151,6 +1194,10 @@ document.getElementById('diet-save-add-btn').addEventListener('click', () => {
       saveDayFlags(fs); renderDiet();
     });
 
+    document.getElementById('cut-mode-toggle').addEventListener('click', () => { const cm = getCutMode(); cm.enabled = !cm.enabled; saveCutMode(cm); renderDiet(); });
+    document.getElementById('cardio-log-btn').addEventListener('click', () => { const v = parseInt(document.getElementById('cardio-min-input').value, 10); const log = getCardioLog(); const k = viewedDietKey(); if (isNaN(v) || v <= 0) { delete log[k]; } else { log[k] = v; } saveCardioLog(log); renderDiet(); });
+    document.getElementById('cardio-clear-btn').addEventListener('click', () => { const log = getCardioLog(); delete log[viewedDietKey()]; saveCardioLog(log); renderDiet(); });
+
     document.getElementById('diet-edit-targets-btn').addEventListener('click', () => {
       const t = getTargets();
       document.getElementById('edit-t-cal').value = t.training.cal; document.getElementById('edit-t-p').value = t.training.p; document.getElementById('edit-t-c').value = t.training.c; document.getElementById('edit-t-f').value = t.training.f;
@@ -1324,7 +1371,7 @@ document.getElementById('diet-save-add-btn').addEventListener('click', () => {
     document.getElementById('export-data-btn').addEventListener('click', () => { 
       const wLog = getLog(); const dLog = getDietLog();
       if (wLog.length === 0 && dLog.length === 0) return alert('No history to export.'); 
-      const backup = { version: 2, workout_log: wLog, diet_log: dLog, supplements_config: getSuppConfig(), supplements_log: getSuppLog(), saved_meals: getSavedMeals(), diet_targets: getTargets(), diet_day_flags: getDayFlags(), timestamp: new Date().toISOString() };
+      const backup = { version: 2, workout_log: wLog, diet_log: dLog, supplements_config: getSuppConfig(), supplements_log: getSuppLog(), saved_meals: getSavedMeals(), diet_targets: getTargets(), diet_day_flags: getDayFlags(), cut_mode: getCutMode(), cardio_log: getCardioLog(), timestamp: new Date().toISOString() };
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' })); a.download = `Alex_Unified_Backup_${new Date().toISOString().split('T')[0]}.json`; a.click(); 
     });
     document.getElementById('import-data-file').addEventListener('change', e => { 
@@ -1332,7 +1379,7 @@ document.getElementById('diet-save-add-btn').addEventListener('click', () => {
       reader.onload = event => { 
         try { 
           const parsed = JSON.parse(event.target.result); 
-          if (parsed.version && parsed.workout_log) { saveLog(parsed.workout_log); saveDietLog(parsed.diet_log || []); if (parsed.supplements_config) saveSuppConfig(parsed.supplements_config); if (parsed.supplements_log) saveSuppLog(parsed.supplements_log); if (parsed.saved_meals) setSavedMeals(parsed.saved_meals); if (parsed.diet_targets) localStorage.setItem('diet_targets', JSON.stringify(parsed.diet_targets)); if (parsed.diet_day_flags) localStorage.setItem('diet_day_flags', JSON.stringify(parsed.diet_day_flags)); renderHistory(); renderDiet(); alert('Unified data imported successfully!'); }
+          if (parsed.version && parsed.workout_log) { saveLog(parsed.workout_log); saveDietLog(parsed.diet_log || []); if (parsed.supplements_config) saveSuppConfig(parsed.supplements_config); if (parsed.supplements_log) saveSuppLog(parsed.supplements_log); if (parsed.saved_meals) setSavedMeals(parsed.saved_meals); if (parsed.diet_targets) localStorage.setItem('diet_targets', JSON.stringify(parsed.diet_targets)); if (parsed.diet_day_flags) localStorage.setItem('diet_day_flags', JSON.stringify(parsed.diet_day_flags)); if (parsed.cut_mode) localStorage.setItem('cut_mode', JSON.stringify(parsed.cut_mode)); if (parsed.cardio_log) localStorage.setItem('cardio_log', JSON.stringify(parsed.cardio_log)); renderHistory(); renderDiet(); alert('Unified data imported successfully!'); }
           else if (Array.isArray(parsed)) { saveLog(parsed); renderHistory(); alert('Legacy workout data imported successfully!'); }
           else alert('Invalid file format.'); 
         } catch { alert('Failed to read file.'); } 
