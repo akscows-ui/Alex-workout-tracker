@@ -500,6 +500,62 @@
       },
     };
 
+    // Cut Routine preset (mini-cut block). Stored under its own 'cut_routine' key,
+    // separate from PROGRAM and all existing workout data. Only used while Cut Mode is on.
+    const CUT_ROUTINE_DEFAULT = {
+      mon: {
+        label: 'Upper A (Cut)',
+        color: '#6c63ff',
+        exercises: [
+          { name: 'Isometric Pushdown Hold', targetSets: 3, targetReps: '30s', isCore: false, note: 'Light, ~90\u00b0 elbow, pain 0\u20132/10' },
+          { name: 'Incline Machine Press', targetSets: 3, targetReps: '10\u201312', isCore: false, note: 'Cut Wk1: 2 sets, RIR 3\u20134' },
+          { name: 'Machine Pin-Loaded Row', targetSets: 3, targetReps: '10\u201312', isCore: false },
+          { name: 'Pec Deck', targetSets: 2, targetReps: '12\u201315', isCore: false },
+          { name: 'Lateral Raises', targetSets: 2, targetReps: '12\u201315', isCore: false },
+          { name: 'Cable Curls', targetSets: 2, targetReps: '10\u201312', isCore: false, note: 'Mid-range only' },
+          { name: 'Cable Crunches', targetSets: 2, targetReps: '15', isCore: true }
+        ]
+      },
+      wed: {
+        label: 'Legs (Cut)',
+        color: '#ffd60a',
+        exercises: [
+          { name: 'Leg Press', targetSets: 3, targetReps: '8\u201310', isCore: false },
+          { name: 'Leg Extension', targetSets: 2, targetReps: '10\u201312', isCore: false },
+          { name: 'Leg Curl', targetSets: 2, targetReps: '10\u201312', isCore: false },
+          { name: 'Standing Calf Raise', targetSets: 3, targetReps: '12\u201315', isCore: false }
+        ]
+      },
+      thu: {
+        label: 'Upper B (Cut)',
+        color: '#00d4aa',
+        exercises: [
+          { name: 'Isometric Pushdown Hold', targetSets: 3, targetReps: '30s', isCore: false, note: 'Light, ~90\u00b0 elbow, pain 0\u20132/10' },
+          { name: 'Lat Pulldown', targetSets: 3, targetReps: '10\u201312', isCore: false, note: 'Neutral grip, stop short of top stretch' },
+          { name: 'Machine Chest Press', targetSets: 3, targetReps: '10\u201312', isCore: false, note: 'Cut Wk1: 2 sets, RIR 3\u20134' },
+          { name: 'Face Pulls', targetSets: 2, targetReps: '15\u201320', isCore: false, note: 'Light' },
+          { name: 'Hammer Curls', targetSets: 2, targetReps: '10\u201312', isCore: false, note: 'Mid-range only' },
+          { name: 'Reverse Crunches', targetSets: 2, targetReps: '12', isCore: true }
+        ]
+      },
+      fri: {
+        label: 'Legs (Cut)',
+        color: '#ffd60a',
+        exercises: [
+          { name: 'Leg Press', targetSets: 3, targetReps: '8\u201310', isCore: false },
+          { name: 'Leg Extension', targetSets: 2, targetReps: '10\u201312', isCore: false },
+          { name: 'Leg Curl', targetSets: 2, targetReps: '10\u201312', isCore: false },
+          { name: 'Standing Calf Raise', targetSets: 3, targetReps: '12\u201315', isCore: false }
+        ]
+      }
+    };
+    function getCutRoutine() { try { return JSON.parse(localStorage.getItem('cut_routine')) || CUT_ROUTINE_DEFAULT; } catch { return CUT_ROUTINE_DEFAULT; } }
+    function saveCutRoutine(r) { localStorage.setItem('cut_routine', JSON.stringify(r)); }
+    function cutModeEnabled() { try { return !!getCutMode().enabled; } catch { return false; } }
+    // Day lookup honoring an explicit cut flag (saved sessions) or the live Cut Mode toggle.
+    function programDay(dayKey, isCut) { if (isCut) { const d = getCutRoutine()[dayKey]; if (d) return d; } return PROGRAM[dayKey]; }
+    function activeProgramDay(dayKey) { return programDay(dayKey, cutModeEnabled()); }
+
     const DEFAULT_SUPPS = [
       { id: 's1', time: 'morning', name: 'Kirkland Daily Multi', note: '2 tablets with breakfast' },
       { id: 's2', time: 'morning', name: 'Vital Choice D3 + K2 MK-7', note: 'Take with fat-containing meal' },
@@ -621,7 +677,7 @@
       historyVisibleCount = 10;
       if (name === 'log' && !activeSession) {
         const dk = todayKey();
-        if (PROGRAM[dk]) startWorkout(dk); else { const nextDk = findNextWorkoutDay(); if (nextDk) startWorkout(nextDk); }
+        if (activeProgramDay(dk)) startWorkout(dk); else { const nextDk = findNextWorkoutDay(); if (nextDk) startWorkout(nextDk); }
       }
       currentView = name;
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
@@ -635,7 +691,7 @@
       if (name === 'log' && activeSession) { requestWakeLock(); startTimer(); renderLogView(); } else { releaseWakeLock(); }
     }
 
-    function findNextWorkoutDay() { const keys = ['mon','tue','wed','thu','fri','sat','sun']; for (let i = 1; i <= 7; i++) { const k = keys[(keys.indexOf(todayKey()) + i) % 7]; if (PROGRAM[k]) return k; } return 'mon'; }
+    function findNextWorkoutDay() { const keys = ['mon','tue','wed','thu','fri','sat','sun']; for (let i = 1; i <= 7; i++) { const k = keys[(keys.indexOf(todayKey()) + i) % 7]; if (activeProgramDay(k)) return k; } return 'mon'; }
 
     function renderHome() {
       try {
@@ -652,8 +708,8 @@
 
         const todayCard = document.getElementById('today-card-e5f6');
         if (todayCard) {
-          if (PROGRAM[dk]) {
-            const day = PROGRAM[dk];
+          if (activeProgramDay(dk)) {
+            const day = activeProgramDay(dk);
             todayCard.innerHTML = `
               <div class="flex items-center justify-between mb-3">
                 <span class="text-xs font-bold uppercase tracking-widest" style="color:${day.color}">Today's Workout</span>
@@ -665,7 +721,7 @@
             document.getElementById('start-today-btn')?.addEventListener('click', () => { switchView('log'); });
           } else {
             const nextDk = findNextWorkoutDay();
-            const nextDay = PROGRAM[nextDk] || { label: 'Workout', color: '#6c63ff' };
+            const nextDay = activeProgramDay(nextDk) || { label: 'Workout', color: '#6c63ff' };
             todayCard.innerHTML = `
               <div class="flex items-center justify-between mb-3">
                 <span class="text-xs font-bold uppercase tracking-widest text-[#6b6b80]">Rest Day</span>
@@ -694,7 +750,7 @@
         if (container) {
           container.innerHTML = WEEK_ORDER.map(k => `
             <div class="flex flex-col items-center gap-1">
-              <button class="week-dot ${completedDays.has(k) ? 'completed' : (REST_DAYS.includes(k) ? 'rest' : 'scheduled')} ${k === todayKey() ? 'today' : ''}" data-daykey="${k}">
+              <button class="week-dot ${completedDays.has(k) ? 'completed' : (!activeProgramDay(k) ? 'rest' : 'scheduled')} ${k === todayKey() ? 'today' : ''}" data-daykey="${k}">
                 ${(DAY_LABELS[k] || k).charAt(0)}
               </button>
               <span class="text-[9px] text-[#44445a] font-medium">${DAY_LABELS[k] || k}</span>
@@ -703,7 +759,7 @@
           
           container.querySelectorAll('.week-dot').forEach(dot => dot.addEventListener('click', () => {
             const dk = dot.dataset.daykey;
-            if (PROGRAM[dk]) {
+            if (activeProgramDay(dk)) {
               if (!activeSession) startWorkout(dk);
               switchView('log');
             }
@@ -717,7 +773,7 @@
             const sorted = [...log].filter(s => s && s.date).sort((a,b) => new Date(b.date) - new Date(a.date));
             if (sorted.length > 0) {
               const last = sorted[0];
-              const day = PROGRAM[last.dayKey];
+              const day = programDay(last.dayKey, !!last.cut);
               const lastExs = Array.isArray(last.exercises) ? last.exercises.slice(0, 3) : [];
               lastCard.innerHTML = `
                 <div class="flex items-center justify-between mb-3">
@@ -744,15 +800,16 @@
     }
 
     function startWorkout(dayKey) {
-      const day = PROGRAM[dayKey]; if (!day) return;
+      const isCut = cutModeEnabled() && !!getCutRoutine()[dayKey];
+      const day = programDay(dayKey, isCut); if (!day) return;
       activeSession = {
-        dayKey, startTime: Date.now(),
+        dayKey, startTime: Date.now(), cut: isCut,
         exercises: day.exercises.map(ex => ({
           name: ex.name, targetSets: ex.targetSets, targetReps: ex.targetReps, isCore: ex.isCore,
           sets: Array.from({ length: ex.targetSets }, (_, i) => {
             const p = getPrevSession(ex.name);
             return { weight: p && p.sets && p.sets[i] ? p.sets[i].weight||'' : '', reps: '', rir: p && p.sets && p.sets[i] ? p.sets[i].rir||'' : '', done: false, isWarmup: false };
-          }), note: ''
+          }), note: ex.note || ''
         }))
       };
       saveActiveSession();
@@ -760,7 +817,7 @@
 
     function renderLogView() {
       if (!activeSession) return;
-      const day = PROGRAM[activeSession.dayKey] || { label: 'Custom', color: '#6c63ff' };
+      const day = programDay(activeSession.dayKey, !!activeSession.cut) || { label: 'Custom', color: '#6c63ff' };
       document.getElementById('log-day-label-m3n4').textContent = day.label; document.getElementById('log-day-label-m3n4').style.color = day.color;
       document.getElementById('log-progress-s9t0').style.background = day.color;
       const container = document.getElementById('log-exercises-w3x4'); container.innerHTML = '';
@@ -1265,7 +1322,7 @@ document.getElementById('diet-save-add-btn').addEventListener('click', () => {
 
     function confirmFinish() {
       if (!activeSession) return;
-      const session = { id: Date.now().toString(), date: new Date().toISOString(), dayKey: activeSession.dayKey, exercises: activeSession.exercises.map(ex => ({ name: ex.name, sets: ex.sets.filter(s => s.done), note: ex.note||'' })).filter(ex => ex.sets.length > 0) };
+      const session = { id: Date.now().toString(), date: new Date().toISOString(), dayKey: activeSession.dayKey, cut: !!activeSession.cut, exercises: activeSession.exercises.map(ex => ({ name: ex.name, sets: ex.sets.filter(s => s.done), note: ex.note||'' })).filter(ex => ex.sets.length > 0) };
       const log = getLog(); log.push(session); saveLog(log);
       document.getElementById('finish-modal-q9r9').style.display = 'none';
       if (timerInterval) clearInterval(timerInterval); activeSession = null; saveActiveSession(); releaseWakeLock(); switchView('home');
@@ -1304,7 +1361,7 @@ document.getElementById('diet-save-add-btn').addEventListener('click', () => {
       const hasMore = log.length > historyVisibleCount;
 
       const cardsHTML = visibleLog.map(session => {
-        const day = PROGRAM[session.dayKey];
+        const day = programDay(session.dayKey, !!session.cut);
         const exs = Array.isArray(session.exercises) ? session.exercises : [];
         const detailRows = exs.map(ex => {
           if (!ex || !Array.isArray(ex.sets) || ex.sets.length === 0) return '';
@@ -1371,7 +1428,7 @@ document.getElementById('diet-save-add-btn').addEventListener('click', () => {
     document.getElementById('export-data-btn').addEventListener('click', () => { 
       const wLog = getLog(); const dLog = getDietLog();
       if (wLog.length === 0 && dLog.length === 0) return alert('No history to export.'); 
-      const backup = { version: 2, workout_log: wLog, diet_log: dLog, supplements_config: getSuppConfig(), supplements_log: getSuppLog(), saved_meals: getSavedMeals(), diet_targets: getTargets(), diet_day_flags: getDayFlags(), cut_mode: getCutMode(), cardio_log: getCardioLog(), timestamp: new Date().toISOString() };
+      const backup = { version: 2, workout_log: wLog, diet_log: dLog, supplements_config: getSuppConfig(), supplements_log: getSuppLog(), saved_meals: getSavedMeals(), diet_targets: getTargets(), diet_day_flags: getDayFlags(), cut_mode: getCutMode(), cardio_log: getCardioLog(), cut_routine: getCutRoutine(), timestamp: new Date().toISOString() };
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' })); a.download = `Alex_Unified_Backup_${new Date().toISOString().split('T')[0]}.json`; a.click(); 
     });
     document.getElementById('import-data-file').addEventListener('change', e => { 
@@ -1379,7 +1436,7 @@ document.getElementById('diet-save-add-btn').addEventListener('click', () => {
       reader.onload = event => { 
         try { 
           const parsed = JSON.parse(event.target.result); 
-          if (parsed.version && parsed.workout_log) { saveLog(parsed.workout_log); saveDietLog(parsed.diet_log || []); if (parsed.supplements_config) saveSuppConfig(parsed.supplements_config); if (parsed.supplements_log) saveSuppLog(parsed.supplements_log); if (parsed.saved_meals) setSavedMeals(parsed.saved_meals); if (parsed.diet_targets) localStorage.setItem('diet_targets', JSON.stringify(parsed.diet_targets)); if (parsed.diet_day_flags) localStorage.setItem('diet_day_flags', JSON.stringify(parsed.diet_day_flags)); if (parsed.cut_mode) localStorage.setItem('cut_mode', JSON.stringify(parsed.cut_mode)); if (parsed.cardio_log) localStorage.setItem('cardio_log', JSON.stringify(parsed.cardio_log)); renderHistory(); renderDiet(); alert('Unified data imported successfully!'); }
+          if (parsed.version && parsed.workout_log) { saveLog(parsed.workout_log); saveDietLog(parsed.diet_log || []); if (parsed.supplements_config) saveSuppConfig(parsed.supplements_config); if (parsed.supplements_log) saveSuppLog(parsed.supplements_log); if (parsed.saved_meals) setSavedMeals(parsed.saved_meals); if (parsed.diet_targets) localStorage.setItem('diet_targets', JSON.stringify(parsed.diet_targets)); if (parsed.diet_day_flags) localStorage.setItem('diet_day_flags', JSON.stringify(parsed.diet_day_flags)); if (parsed.cut_mode) localStorage.setItem('cut_mode', JSON.stringify(parsed.cut_mode)); if (parsed.cardio_log) localStorage.setItem('cardio_log', JSON.stringify(parsed.cardio_log)); if (parsed.cut_routine) localStorage.setItem('cut_routine', JSON.stringify(parsed.cut_routine)); renderHistory(); renderDiet(); alert('Unified data imported successfully!'); }
           else if (Array.isArray(parsed)) { saveLog(parsed); renderHistory(); alert('Legacy workout data imported successfully!'); }
           else alert('Invalid file format.'); 
         } catch { alert('Failed to read file.'); } 
